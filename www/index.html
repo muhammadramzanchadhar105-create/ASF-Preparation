@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ASF Prep</title>
+<style>
+:root{--bg:#F3F5F2;--ink:#0F2A43;--mut:#5B6B7B;--card:#fff;--line:#D9DFDA;--amb:#F5A300;--good:#1E7F4F;--bad:#B42318;--sp:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0C1822;--ink:#E8EEF3;--mut:#93A4B4;--card:#142634;--line:#243A4B;--good:#4CC38A;--bad:#FF7B6E}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding-top:var(--sp)}
+#app{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:28px;margin:8px 0 2px;letter-spacing:-.5px}h2{font-size:20px;margin:22px 0 8px}
+p{margin:4px 0}.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.big{display:block;width:100%;text-align:left;padding:22px 18px;border-radius:16px;margin:12px 0;background:var(--ink);color:var(--bg)}
+.big b{font-size:22px;display:block}.big span{font-size:14px;opacity:.8}
+.big.run{background:var(--amb);color:#1b1300}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;margin:8px 0;text-align:center}
+.btn.a{background:var(--amb);color:#1b1300}.btn.g{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn[disabled]{opacity:.4}
+.opt{display:block;width:100%;text-align:left;padding:13px 14px;margin:8px 0;border-radius:12px;background:var(--card);border:1.5px solid var(--line)}
+.opt.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--card))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--card))}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--amb)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.back{background:none;font-weight:600;padding:6px 0;color:var(--mut)}
+.exp{border-left:4px solid var(--amb);padding:8px 12px;margin:12px 0;background:var(--card);border-radius:0 10px 10px 0}
+.num{font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--line)}
+.today{border:2px solid var(--amb)}
+textarea{width:100%;min-height:120px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px;font:13px monospace}
+details summary{font-weight:600;cursor:pointer;padding:6px 0}
+</style></head><body><div id="app"></div>
+<script src="questions.js"></script>
+<script>
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SUB=["General Science","Everyday Science","Pak Studies","Current Affairs","Islamiat","Urdu","English","Math"];
+const IV=[1,4,7,15,30];
+let S={};try{S=JSON.parse(localStorage.getItem('asf')||'{}')}catch(e){}
+S.p=S.p||{};S.runs=S.runs||[];S.extra=S.extra||[];S.goal=S.goal||5;S.today=S.today||{d:0,n:{}};
+const save=()=>{try{localStorage.setItem('asf',JSON.stringify(S))}catch(e){}};
+const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)};
+if(S.today.d!==day())S.today={d:day(),n:{}};
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))|0;return 'q'+(h>>>0)};
+const bank=()=>{const m=new Map();[...BASE,...S.extra].forEach(a=>{const id=hash(a[1]);m.set(id,{id,s:a[0],q:a[1],o:a[2],a:a[3],e:a[4]||''})});return [...m.values()]};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+/* ---------- HOME ---------- */
+function home(){
+ app.innerHTML=`<h1>ASF Prep</h1><p class="mut">ASF • ASI • Corporal • Cashier • Draftsman</p>
+ <button class="big" id="w"><b>Written Test</b><span>MCQs, daily target, revision aur mock tests</span></button>
+ <button class="big run" id="p"><b>Physical Test</b><span>1.6 km in 6:30 • GPS tracking • daily plan</span></button>`;
+ w.onclick=written;p.onclick=physical;
+}
+
+/* ---------- WRITTEN ---------- */
+function written(){
+ const B=bank(),t=day(),due=B.filter(q=>S.p[q.id]&&S.p[q.id].d<=t),seen=B.filter(q=>S.p[q.id]).length;
+ const newQ=SUB.flatMap(s=>B.filter(q=>q.s===s&&!S.p[q.id]).slice(0,Math.max(0,S.goal-(S.today.n[s]||0))));
+ app.innerHTML=`<div class="top"><button class="back" id="b">‹ Back</button><span class="pill">${B.length} MCQs</span></div>
+ <h1>Written Test</h1><p class="mut">Seekha: ${seen} / ${B.length}</p>
+ <button class="btn a" id="l" ${newQ.length?'':'disabled'}>Aaj ke naye MCQs (${newQ.length})</button>
+ <button class="btn" id="r" ${due.length?'':'disabled'}>Revision due (${due.length})</button>
+ <button class="btn g" id="m">Mock test (20 random)</button>
+ <h2>Aaj ka target: har subject ${S.goal} MCQs</h2>
+ ${SUB.map(s=>{const n=S.today.n[s]||0,tot=B.filter(q=>q.s===s).length;return `<div class="card"><div class="row"><b>${s}</b><span class="mut">${n}/${S.goal} • bank ${tot}</span></div><div class="bar"><i style="width:${Math.min(100,n/S.goal*100)}%"></i></div></div>`}).join('')}
+ <details class="card"><summary>Settings / MCQs import</summary>
+ <p class="mut">Daily target per subject:</p><input id="g" type="number" min="1" max="30" value="${S.goal}" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--line)">
+ <p class="mut">Naye MCQs paste karein (JSON): [["Math","Q",["a","b","c","d"],0,"explanation"],...]</p>
+ <textarea id="j"></textarea><button class="btn" id="i">Import</button>
+ <button class="btn g" id="x">Saara progress reset</button></details>`;
+ b.onclick=home;l.onclick=()=>quiz(newQ,'learn');r.onclick=()=>quiz(shuffle(due),'rev');
+ m.onclick=()=>quiz(shuffle(B).slice(0,20),'mock');
+ g.onchange=()=>{S.goal=Math.max(1,+g.value||5);save();written()};
+ i.onclick=()=>{try{const a=JSON.parse(j.value);if(!Array.isArray(a)||!a.every(x=>Array.isArray(x)&&x.length>=4&&x[2].length===4))throw 0;S.extra.push(...a);save();alert(a.length+' MCQs add ho gaye');written()}catch(e){alert('JSON format sahi nahi hai')}};
+ x.onclick=()=>{if(confirm('Progress reset karein?')){S.p={};S.today={d:day(),n:{}};save();written()}};
+}
+function grade(q,ok,mode){const t=day();let p=S.p[q.id];
+ if(mode==='learn'){S.p[q.id]={b:0,d:ok?t+2:t+1,s:1};S.today.n[q.s]=(S.today.n[q.s]||0)+1}
+ else if(mode==='rev'){p=p||{b:0,s:0};if(ok){p.b=Math.min(p.b+1,4);p.d=t+IV[p.b]}else{p.b=0;p.d=t+1}p.s++;S.p[q.id]=p}
+ else if(!ok){p=p||{b:0,s:0};p.b=0;p.d=t+1;S.p[q.id]=p}
+ save()}
+function quiz(queue,mode){
+ let i=0,score=0;const wrong=[];
+ const show=()=>{
+  if(i>=queue.length)return end();
+  const q=queue[i],ord=shuffle(q.o.map((_,k)=>k));
+  app.innerHTML=`<div class="top"><button class="back" id="x">✕ Exit</button><span class="pill">${q.s} • ${i+1}/${queue.length}</span></div>
+  <div class="card"><p dir="auto" style="font-size:19px;font-weight:600">${esc(q.q)}</p></div>
+  ${ord.map(k=>`<button class="opt" dir="auto" data-k="${k}">${esc(q.o[k])}</button>`).join('')}<div id="f"></div>`;
+  x.onclick=()=>mode==='learn'||mode==='rev'?written():(confirm('Test chhor dein?')&&written());
+  document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{
+   const k=+o.dataset.k,ok=k===q.a;
+   document.querySelectorAll('.opt').forEach(z=>{z.disabled=true;if(+z.dataset.k===q.a)z.classList.add('ok')});
+   if(!ok)o.classList.add('no');
+   ok?score++:wrong.push(q);grade(q,ok,mode);
+   f.innerHTML=`<div class="exp" dir="auto"><b>${ok?'Sahi ✓':'Ghalat ✗'}</b><p>${esc(q.e)}</p></div><button class="btn a" id="n">${i+1<queue.length?'Agla':'Result'}</button>`;
+   n.onclick=()=>{i++;show()};
+  })};
+ const end=()=>{app.innerHTML=`<h1>${mode==='mock'?'Test result':'Session mukammal'}</h1>
+  <div class="card"><div class="num">${score}/${queue.length}</div><p class="mut">${queue.length?Math.round(score/queue.length*100):0}% sahi</p></div>
+  ${wrong.length?`<h2>Ghalat MCQs (kal revision me aayenge)</h2>`+wrong.map(q=>`<div class="card" dir="auto"><p><b>${esc(q.q)}</b></p><p style="color:var(--good)">✓ ${esc(q.o[q.a])}</p><p class="mut">${esc(q.e)}</p></div>`).join(''):'<p>Shabash! Sab sahi.</p>'}
+  <button class="btn" id="d">Done</button>`;d.onclick=written};
+ queue.length?show():written();
+}
+
+/* ---------- PHYSICAL ---------- */
+const PLAN=[
+["Baseline","1.6 km jog/run apni raftar se. Time note karein (GPS se). Pehle 5 min walk + stretching.","Baseline time"],
+["Rest + mobility","20 min brisk walk, hips/calves/hamstrings stretching. Paani zyada piyen.","Recovery"],
+["Speed intervals","5 min jog warm-up. 6 × 200 m tez (≈ 40 sec), beech me 200 m walk. 5 min cool-down.","Speed"],
+["Easy run","15 min halka jog (baat kar sakein). Raftar ki fikar na karein.","Stamina"],
+["Pace repeats","Warm-up 5 min. 4 × 400 m ≈ 1:37 me (test pace), beech me 90 sec rest. Cool-down.","Test pace"],
+["Rest","Sirf walk/stretching. Neend poori karein.","Recovery"],
+["Time trial","Warm-up 10 min. 1.6 km poori koshish se. Goal ≈ 7:00 ya behtar.","Test practice"],
+["Easy run","20 min halka jog + 4 short strides (80 m).","Stamina"],
+["Long intervals","Warm-up. 3 × 600 m ≈ 2:26 me, 2 min rest. Cool-down.","Endurance"],
+["Rest","Walk + stretching.","Recovery"],
+["Goal pace","Warm-up. 1.2 km goal pace (4:03/km) par. Cool-down 5 min.","Confidence"],
+["Light speed","Warm-up. 4 × 200 m tez, full rest beech me. Bohat halka din.","Sharpness"],
+["Rest day","Sirf halka walk. Kal ke liye kapray/joote ready, carbs-rich khana, jaldi soyein.","Recovery"],
+["TEST DAY","10 min warm-up, 4 strides. Phir 1.6 km @ 6:30 se kam. Pehle 400 m 1:35–1:38 me, aakhri 400 m me poora zor.","1.6 km in 6:30"]];
+const START=new Date(2026,11,14);
+const planIdx=()=>Math.floor((new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-START)/864e5);
+function physical(){
+ const ix=planIdx(),left=13-ix,td=PLAN[Math.min(Math.max(ix,0),13)];
+ const dt=i=>{const d=new Date(2026,11,14+i);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+ app.innerHTML=`<div class="top"><button class="back" id="b">‹ Back</button><span class="pill">${left>0?left+' din baqi':left===0?'Aaj test hai!':'Test ho chuka'}</span></div>
+ <h1>Physical Test</h1><p class="mut">Target: 1.6 km in 6:30 (pace 4:03 per km)</p>
+ <div class="card today"><p class="mut">Aaj ka plan • ${td[0]}</p><p>${td[1]}</p></div>
+ <button class="btn a" id="s">Start 1.6 km GPS run</button>
+ ${S.runs.length?`<h2>Pichle runs</h2>`+S.runs.slice(0,5).map(r=>`<div class="card row"><span>${new Date(r.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})} • ${r.d} m</span><b style="color:${r.ok?'var(--good)':'var(--ink)'}">${fmt(r.sec)}${r.ok?' ✓':''}</b></div>`).join(''):''}
+ <h2>Running ka tareeka</h2><div class="card"><p><b>Shuruaat:</b> pehle 400 m me jaldi na karein (1:35–1:38). Zyada tez shuru karne se aakhir me saans toot jati hai.</p>
+ <p><b>Posture:</b> seena khula, nazar 10–15 m aage, kandhe dheele, kohniyan 90° par aage-peechay.</p>
+ <p><b>Saans:</b> naak aur munh dono se; 2 qadam andar, 2 qadam bahar.</p>
+ <p><b>Qadam:</b> chhotay tez qadam, paon jism ke neeche utrein, ankle se push.</p>
+ <p><b>Aakhri 400 m:</b> jo energy bachi hai sab laga dein. Test se 2 ghante pehle halka khana.</p>
+ <p class="mut">Seene me dard, chakkar ya saans ki shadeed takleef ho to foran ruk jayen aur doctor se milein.</p></div>
+ <h2>Din ba din plan</h2>${PLAN.map((p,i)=>`<div class="card ${i===ix?'today':''}"><div class="row"><b>${dt(i)} • ${p[0]}</b><span class="pill">${p[2]}</span></div><p class="mut">${p[1]}</p></div>`).join('')}`;
+ b.onclick=home;s.onclick=run;
+}
+
+/* ---------- GPS RUN ---------- */
+const GOAL=1600,TARGET=390;
+let R=null;
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
+function run(){
+ R={d:0,go:false,t0:0,pos:null,last:null,acc:null,sp:[],done:false};
+ app.innerHTML=`<div class="top"><button class="back" id="x">✕ Exit</button><span class="pill" id="gs">GPS dhoondh raha hai…</span></div>
+ <div class="card" style="text-align:center"><p class="mut">Distance</p><div class="num" id="dist">0</div><p class="mut">meters / 1600</p>
+ <div class="bar"><i id="pb" style="width:0"></i></div></div>
+ <div class="row"><div class="card" style="flex:1;text-align:center"><p class="mut">Time</p><div class="num" style="font-size:36px" id="tm">00:00</div></div>
+ <div class="card" style="flex:1;text-align:center"><p class="mut">Projected</p><div class="num" style="font-size:36px" id="pr">--:--</div></div></div>
+ <div class="card" id="st"><p>Khuli jagah par khare hon, GPS lock ka intezar karein, phir Go dabayen. Screen on rakhein.</p></div>
+ <div id="sp"></div><button class="btn a" id="go" disabled>Go</button>`;
+ x.onclick=stopRun;
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>R.wl=w).catch(()=>{})}catch(e){}
+ if(!navigator.geolocation){st.textContent='GPS is device par available nahi.';return}
+ R.w=navigator.geolocation.watchPosition(onPos,e=>{gs.textContent='GPS error';st.textContent='Location permission on karein (Settings → App → Location).'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+ R.iv=setInterval(tick,300);
+ go.onclick=()=>{if(R.go){finish(false);return}R.go=true;R.t0=Date.now();R.d=0;R.last=R.pos;go.textContent='Stop';go.className='btn g';st.innerHTML='<p>Run shuru! Pehle 400 m 1:37 tak.</p>'};
+}
+function onPos(p){const c=p.coords;R.acc=c.accuracy;const q={la:c.latitude,lo:c.longitude};R.pos=q;
+ const ok=c.accuracy<=25;gs.textContent=ok?'GPS ready ±'+Math.round(c.accuracy)+'m':'GPS weak ±'+Math.round(c.accuracy)+'m';
+ if(!R.go){go.disabled=!ok;return}
+ if(!ok||!R.last||R.done)return;
+ const dd=hav(R.last.la,R.last.lo,q.la,q.lo);
+ if(dd<1.5||dd>40)return;
+ R.d+=dd;R.last=q;
+ while(R.sp.length<Math.floor(R.d/400)&&R.sp.length<4){R.sp.push((Date.now()-R.t0)/1000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
+ if(R.d>=GOAL)finish(true)}
+function tick(){if(!R||!R.go||R.done)return;const s=(Date.now()-R.t0)/1000;
+ tm.textContent=fmt(s);dist.textContent=Math.round(R.d);pb.style.width=Math.min(100,R.d/GOAL*100)+'%';
+ if(R.d>50){const pj=s/R.d*GOAL;pr.textContent=fmt(pj);pr.style.color=pj<=TARGET?'var(--good)':'var(--bad)';
+  const rem=GOAL-R.d,need=rem>0?(TARGET-s)/rem*1000:0;
+  st.innerHTML=pj<=TARGET?`<p><b style="color:var(--good)">Target par ✓</b> • projected ${fmt(pj)}</p>`:`<p><b style="color:var(--bad)">Tez karein</b> • ab ${need>0?fmt(need)+' /km chahiye':'time khatam'}</p>`}
+ sp.innerHTML=R.sp.map((t,i)=>`<p class="mut">${(i+1)*400} m: ${fmt(t)}</p>`).join('')}
+function finish(reached){if(R.done)return;R.done=true;const sec=reached?(Date.now()-R.t0)/1000:(Date.now()-R.t0)/1000;
+ const ok=reached&&sec<=TARGET;S.runs.unshift({t:Date.now(),d:Math.round(Math.min(R.d,GOAL)),sec,ok});save();cleanup();
+ app.innerHTML=`<h1>${reached?(ok?'Pass ✓':'Time zyada'):'Run roka gaya'}</h1><div class="card" style="text-align:center"><div class="num">${fmt(sec)}</div><p class="mut">${Math.round(Math.min(R.d,GOAL))} m • target 06:30</p></div>
+ ${R.sp.map((t,i)=>`<p class="mut">${(i+1)*400} m: ${fmt(t)}</p>`).join('')}<button class="btn" id="d">Done</button>`;d.onclick=physical}
+function cleanup(){try{navigator.geolocation.clearWatch(R.w)}catch(e){}clearInterval(R.iv);try{R.wl&&R.wl.release()}catch(e){}}
+function stopRun(){if(R.go&&!R.done&&!confirm('Run chhor dein?'))return;cleanup();physical()}
+home();
+</script></body></html>
